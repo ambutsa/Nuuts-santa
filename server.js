@@ -38,7 +38,6 @@ function derange(ids) {
 
 const memberLink = m => `${BASE_URL}/m/${m.token}`;
 const byId = (g, mid) => g.members.find(m => m.id === mid);
-const giverOf = (g, mid) => g.members.find(m => g.pairs?.[m.id] === mid);
 
 // ---------- SMS texts (Mongolian) ----------
 function inviteText(g, m) {
@@ -53,13 +52,10 @@ function drawText(g, m) {
   ];
   if (g.budget) lines.push(`Төсөв: ${g.budget}`);
   if (g.date) lines.push(`Бэлэг солилцох өдөр: ${g.date}`);
-  lines.push(r.wish ? `${r.name}-ийн хүслийн жагсаалт: ${r.wish}` : `${r.name} хүслийн жагсаалтаа оруулбал танд мессежээр ирнэ.`);
-  lines.push(`Өөрийн хүслийн жагсаалт: ${memberLink(m)}`);
+  lines.push(r.wish ? `${r.name}-ийн хүслийн жагсаалт: ${r.wish}` : `${r.name} хүслийн жагсаалтаа хараахан бичээгүй байна.`);
+  lines.push(`${r.name}-ийн хамгийн сүүлийн хүслийн жагсаалтыг харах, өөрийнхөө жагсаалтыг бичих: ${memberLink(m)}`);
   lines.push('Хэнд ч битгий хэлээрэй! 🤫');
   return lines.join('\n');
-}
-function wishText(g, giver, r) {
-  return `Сайн байна уу, ${giver.name}! 🎁\nТаны бэлэг өгөх хүн ${r.name} хүслийн жагсаалтаа шинэчиллээ:\n${r.wish || '(хоосон)'}\n\n"${g.name}"`;
 }
 
 // ---------- page layout ----------
@@ -127,8 +123,6 @@ const FLASH = {
   added: 'Оролцогч нэмэгдлээ.',
   removed: 'Оролцогч хасагдлаа.',
   saved: 'Хүслийн жагсаалт хадгалагдлаа.',
-  savedSent: 'Хадгалагдлаа! Таны нууц Сантад мессежээр илгээгдлээ.',
-  savedWait: 'Хадгалагдлаа. Саяхан илгээсэн тул 1 минутын дараа дахин хадгалж Сантадаа илгээнэ үү.',
 };
 
 // ---------- validation ----------
@@ -234,7 +228,7 @@ app.get('/admin/:t', (req, res) => {
 <div class="list">${g.members.map(m => `<div class="item"><div><b>${esc(m.name)}</b>
 <span class="mut">${esc(m.phone)} · ${statusLine(m.status.draw)} · ${m.wish ? 'Хүслийн жагсаалттай' : 'Хүслийн жагсаалтгүй'}</span></div>
 <form method="post" action="${base}/resend/${esc(m.id)}"><button class="alt small">Дахин илгээх</button></form></div>`).join('')}</div>
-<p class="mut" style="margin-top:14px">Хэрэв хэн нэгэн мессеж аваагүй бол дугаарыг шалгаад «Дахин илгээх» дарна уу. Хүн бүр мессеж дэх холбоосоор орж хүслийн жагсаалтаа шинэчлэх боломжтой. Шинэчилсэн жагсаалт нь Сантад нь автоматаар илгээгдэнэ.</p>
+<p class="mut" style="margin-top:14px">Хэрэв хэн нэгэн мессеж аваагүй бол дугаарыг шалгаад «Дахин илгээх» дарна уу. Хүн бүр мессеж дэх холбоосоор орж хүслийн жагсаалтаа шинэчлэх боломжтой. Санта нь ч мөн өөрийн холбоосоор орж хамгийн сүүлийн жагсаалтыг харна.</p>
 </section>`;
   }
   res.send(page(g.name, body + `<section><div class="note">Энэ хуудасны холбоосыг хадгалж аваарай. Энэ бол зохион байгуулагчийн нууц холбоос. Бусдад бүү өг.</div></section>`,
@@ -274,7 +268,6 @@ app.post('/admin/:t/draw', async (req, res) => {
     g.drawnAt = Date.now();
     save();
     for (const m of g.members) m.status.draw = await sendSms(m.phone, drawText(g, m));
-    for (const m of g.members) m.wishSent = m.wish; // already included in the draw texts
     save();
   }
   res.redirect(`/admin/${g.adminToken}?f=drawn`);
@@ -297,38 +290,26 @@ app.get('/m/:t', (req, res) => {
   const body = `
 ${r ? `<section><h2>Таны бэлэг өгөх хүн</h2><p class="big">${esc(r.name)}</p>
 <p class="mut">${esc(r.name)}-ийн хүслийн жагсаалт:</p>
-<div class="wish">${r.wish ? esc(r.wish) : 'Одоогоор хоосон. Бичвэл танд мессежээр ирнэ.'}</div></section>`
+<div class="wish">${r.wish ? esc(r.wish) : 'Одоогоор хоосон. Дараа дахин орж шалгаарай.'}</div></section>`
   : `<section><p class="note">Сугалаа хараахан гараагүй байна. Гармагц таны утас руу мессеж очно.</p></section>`}
 <section><form method="post" action="/m/${esc(m.token)}">
 <h2>Миний хүслийн жагсаалт</h2>
-<p class="mut">Юу авмаар байгаагаа бичээрэй. ${g.pairs ? 'Хадгалахад таны нууц Сантад мессежээр очно.' : 'Сугалаа гарахад таны нууц Сантад мессежээр очно.'}</p>
+<p class="mut">Юу авмаар байгаагаа бичээрэй. ${g.pairs ? 'Таны нууц Санта өөрийн холбоосоор орж үүнийг харна.' : 'Сугалаа гарахад таны нууц Сантад мессежээр очно.'}</p>
 <label for="w">Хүслийн жагсаалт</label>
 <textarea id="w" name="wish" maxlength="600" placeholder="Жишээ: ном, дулаан бээлий, кофены аяга">${esc(m.wish)}</textarea>
-<div class="row"><button class="green">${g.pairs ? 'Хадгалаад Сантадаа илгээх' : 'Хадгалах'}</button></div>
+<div class="row"><button class="green">Хадгалах</button></div>
 </form></section>`;
   res.send(page(`Сайн уу, ${m.name}!`, body, { sub: `${esc(g.name)}${info ? ' · ' + info : ''}`, flash: FLASH[req.query.f] || '' }));
 });
 
-app.post('/m/:t', async (req, res) => {
+// Saving a wishlist sends no text: the Santa sees it on their own link.
+app.post('/m/:t', (req, res) => {
   const found = findMember(req.params.t);
   if (!found) return res.status(404).send(page('Олдсонгүй', '<section><p>Энэ холбоос буруу байна.</p></section>'));
-  const { group: g, member: m } = found;
-  const wish = clip(req.body.wish, 600);
-  m.wish = wish;
-  let f = 'saved';
-  // Send if the Santa hasn't yet received this exact version of the list.
-  if (g.pairs && wish !== (m.wishSent ?? null)) {
-    const now = Date.now();
-    if (m.lastWishSms && now - m.lastWishSms < 60_000) f = 'savedWait';
-    else {
-      const giver = giverOf(g, m.id);
-      m.status.wish = await sendSms(giver.phone, wishText(g, giver, m));
-      m.lastWishSms = now;
-      if (m.status.wish.ok) { m.wishSent = wish; f = 'savedSent'; }
-    }
-  }
+  const { member: m } = found;
+  m.wish = clip(req.body.wish, 600);
   save();
-  res.redirect(`/m/${m.token}?f=${f}`);
+  res.redirect(`/m/${m.token}?f=saved`);
 });
 
 app.listen(PORT, () => {
