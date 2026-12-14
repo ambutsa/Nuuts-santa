@@ -10,6 +10,8 @@ const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\
 
 // ---------- helpers ----------
 const token = () => crypto.randomBytes(18).toString('base64url');
+// Shorter random code for personal links, so the texts stay cheap (still ~1e24 possibilities).
+const shortToken = () => crypto.randomBytes(10).toString('base64url');
 const id = () => crypto.randomBytes(6).toString('hex');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const arr = v => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -40,22 +42,14 @@ const memberLink = m => `${BASE_URL}/m/${m.token}`;
 const byId = (g, mid) => g.members.find(m => m.id === mid);
 
 // ---------- SMS texts (Mongolian) ----------
+// Kept short on purpose: texts to Mongolia are charged per ~67-letter part.
+// Budget, date and wishlists are shown on each person's link page instead.
 function inviteText(g, m) {
-  return `Сайн байна уу, ${m.name}! 🎄\n"${g.name}" нууц Санта бүлэгт нэмэгдлээ.\nХүслийн жагсаалтаа энд бичээрэй:\n${memberLink(m)}`;
+  return `Нууц Санта: хүслийн жагсаалтаа бичээрэй\n${memberLink(m)}`;
 }
 function drawText(g, m) {
   const r = byId(g, g.pairs[m.id]);
-  const lines = [
-    `Сайн байна уу, ${m.name}! 🎄`,
-    `"${g.name}" бүлгийн сугалаа гарлаа.`,
-    `Таны бэлэг өгөх хүн: ${r.name}`,
-  ];
-  if (g.budget) lines.push(`Төсөв: ${g.budget}`);
-  if (g.date) lines.push(`Бэлэг солилцох өдөр: ${g.date}`);
-  lines.push(r.wish ? `${r.name}-ийн хүслийн жагсаалт: ${r.wish}` : `${r.name} хүслийн жагсаалтаа хараахан бичээгүй байна.`);
-  lines.push(`Хүслийн жагсаалт харах, бичих: ${memberLink(m)}`);
-  lines.push('Хэнд ч битгий хэлээрэй! 🤫');
-  return lines.join('\n');
+    return `🎄 Нууц Санта: таны бэлэг өгөх хүн ${r.name}\nЖагсаалт: ${memberLink(m)}\nНууцлаарай!`;
 }
 
 // ---------- page layout ----------
@@ -177,7 +171,7 @@ app.post('/groups', (req, res) => {
   if (err) return res.status(400).send(createForm(v, err));
   const g = {
     id: id(), adminToken: token(), name: v.name, budget: v.budget, date: v.date, createdAt: Date.now(),
-    members: members.map(m => ({ id: id(), token: token(), name: m.name, phone: m.phone, wish: '', status: {} })),
+    members: members.map(m => ({ id: id(), token: shortToken(), name: m.name, phone: m.phone, wish: '', status: {} })),
     pairs: null,
   };
   groups()[g.id] = g;
@@ -242,7 +236,7 @@ app.post('/admin/:t/add', (req, res) => {
   const m = { name: clip(req.body.name, 40), phone: normPhone(req.body.phone) };
   const err = checkMembers([...g.members, m]);
   if (err) return res.redirect(`${base}?e=${encodeURIComponent(err)}`);
-  g.members.push({ id: id(), token: token(), name: m.name, phone: m.phone, wish: '', status: {} });
+  g.members.push({ id: id(), token: shortToken(), name: m.name, phone: m.phone, wish: '', status: {} });
   save();
   res.redirect(`${base}?f=added`);
 });
