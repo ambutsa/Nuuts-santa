@@ -79,10 +79,17 @@ async function sendOne(to, body) {
   }
 }
 
+// G-Mobile (Mongolia) rejects long multi-part texts, so it gets short single
+// texts too. Its letters are fine, so only emoji are removed.
+const GMOBILE = ['+97698', '+97693', '+97697', '+97683'];
+const isGmobile = to => GMOBILE.some(p => to.startsWith(p));
+const noEmoji = t => t.replace(/[^\p{L}\p{N}\p{P}\p{Sc}\s+=$<>^`|~]/gu, '').replace(/[ \t]+\n/g, '\n').trim();
+
 export async function sendSms(to, body) {
-  if (!to.startsWith('+82')) return sendOne(to, body);
+  const korea = to.startsWith('+82');
+  if (!korea && !isGmobile(to)) return sendOne(to, body);
   let last = { ok: true };
-  for (const part of koreaChunks(koreaSafe(body))) {
+  for (const part of koreaChunks(korea ? koreaSafe(body) : noEmoji(body))) {
     last = await sendOne(to, part);
     if (!last.ok) return last;
     await new Promise(r => setTimeout(r, 1500)); // keep the pieces in order
