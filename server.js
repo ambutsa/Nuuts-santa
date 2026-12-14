@@ -53,7 +53,7 @@ function drawText(g, m) {
   if (g.budget) lines.push(`Төсөв: ${g.budget}`);
   if (g.date) lines.push(`Бэлэг солилцох өдөр: ${g.date}`);
   lines.push(r.wish ? `${r.name}-ийн хүслийн жагсаалт: ${r.wish}` : `${r.name} хүслийн жагсаалтаа хараахан бичээгүй байна.`);
-  lines.push(`${r.name}-ийн хамгийн сүүлийн хүслийн жагсаалтыг харах, өөрийнхөө жагсаалтыг бичих: ${memberLink(m)}`);
+  lines.push(`Хүслийн жагсаалт харах, бичих: ${memberLink(m)}`);
   lines.push('Хэнд ч битгий хэлээрэй! 🤫');
   return lines.join('\n');
 }
